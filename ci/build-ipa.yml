@@ -1,0 +1,50 @@
+name: build-unsigned-ipa
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install npm deps
+        run: npm install --no-audit --no-fund
+
+      - name: capacitor sync
+        run: npx cap sync ios
+
+      - name: xcodebuild (Release, unsigned)
+        run: |
+          set -o pipefail
+          cd ios/App
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            build 2>&1 | tail -40
+
+      - name: Package unsigned .ipa
+        run: |
+          APP=$(find ios/App/build/Build/Products -maxdepth 2 -name "*.app" -type d | head -1)
+          test -n "$APP"
+          echo "APP=$APP"
+          rm -rf Payload && mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry henglian-unsigned.ipa Payload
+          ls -la henglian-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: henglian-unsigned-ipa
+          path: henglian-unsigned.ipa
+          if-no-files-found: error

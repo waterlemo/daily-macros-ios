@@ -1,0 +1,8 @@
+{
+  "appId": "com.waterlemo.dailymacros",
+  "appName": "衡练",
+  "webDir": "www",
+  "server": {
+    "appStartPath": "henglian/index.html"
+  }
+}
